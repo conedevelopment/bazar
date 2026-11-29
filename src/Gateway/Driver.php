@@ -17,6 +17,7 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 abstract class Driver extends BaseDriver
@@ -55,7 +56,7 @@ abstract class Driver extends BaseDriver
      */
     public function getCaptureUrl(Order $order): string
     {
-        return URL::route('bazar.gateway.capture', [
+        return URL::signedRoute('bazar.gateway.capture', [
             'driver' => $this->name,
             'order' => $order->uuid,
         ]);
@@ -146,6 +147,12 @@ abstract class Driver extends BaseDriver
      */
     public function handleCapture(Request $request, Order $order): Response
     {
+        if (! $request->hasValidSignature()) {
+            report(new RuntimeException('Invalid payment capture signature.'));
+
+            return new Response($this->getFailureUrl($order), $order->toArray());
+        }
+
         try {
             $this->capture($request, $order);
 
